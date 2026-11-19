@@ -1,0 +1,68 @@
+# Проверка, что doshka-online.by отвечает. Если нет — запуск падает, и GitHub
+# присылает письмо владельцу (уведомления о неудачных запусках Actions).
+name: Дошка отвечает
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # каждые 10 минут (GitHub может задерживать запуск на несколько минут)
+  workflow_dispatch:
+    inputs:
+      fail_test:
+        description: "Пробная тревога: проверить несуществующий адрес, чтобы пришло письмо"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # только для ежемесячной отметки ниже
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Главная, английская версия и сервер
+        env:
+          FAIL_TEST: ${{ inputs.fail_test }}
+        run: |
+          # адрес|ожидаемый код ответа
+          checks="https://doshka-online.by/|200
+          https://doshka-online.by/en/|200
+          https://doshka-online.by/api/ping|204"
+          if [ "$FAIL_TEST" = "true" ]; then checks="https://doshka-online.by/api/ping-fail-test|204"; fi
+          bad=""
+          for line in $checks; do
+            url="${line%|*}"; want="${line#*|}"
+            ok=""
+            # три попытки с паузой — чтобы короткий сбой сети не будил владельца
+            for try in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || true)
+              if [ "$code" = "$want" ]; then ok=1; break; fi
+              sleep 20
+            done
+            echo "$url → $code (нужно $want)"
+            [ -n "$ok" ] || bad="$bad\n$url → $code (нужно $want)"
+          done
+          if [ -n "$bad" ]; then
+            echo "::error::Дошка не отвечает:$bad"
+            printf "## Дошка не отвечает\n$bad\n" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "## Дошка отвечает" >> "$GITHUB_STEP_SUMMARY"
+
+  # GitHub выключает расписание в репозитории, где 60 дней не было коммитов.
+  # Раз в месяц (1-го числа) обновляем дату в файле — расписание не выключится.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Отметка раз в месяц
+        run: |
+          if [ "$(date -u +%d%H)" = "0100" ] && [ "$(date -u +%M)" -lt 10 ]; then
+            date -u +%Y-%m-%d > last-alive.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add last-alive.txt
+            git commit -m "Отметка: проверка работает" && git push
+          fi
