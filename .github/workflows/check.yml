@@ -1,4 +1,4 @@
-# Проверка, что doshka-online.by отвечает. Если нет — запуск падает, и GitHub
+# Проверка, что doshka-online.by и doshka-online.ru отвечают. Если нет — запуск падает, и GitHub
 # присылает письмо владельцу (уведомления о неудачных запусках Actions).
 name: Дошка отвечает
 
@@ -20,14 +20,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Главная, английская версия и сервер
+      - name: Главная, английская версия и сервер (.by и .ru)
         env:
           FAIL_TEST: ${{ inputs.fail_test }}
         run: |
           # адрес|ожидаемый код ответа
           checks="https://doshka-online.by/|200
           https://doshka-online.by/en/|200
-          https://doshka-online.by/api/ping|204"
+          https://doshka-online.by/api/ping|204
+          https://doshka-online.ru/|200
+          https://doshka-online.ru/en/|200
+          https://doshka-online.ru/api/ping|204"
           if [ "$FAIL_TEST" = "true" ]; then checks="https://doshka-online.by/api/ping-fail-test|204"; fi
           bad=""
           for line in $checks; do
