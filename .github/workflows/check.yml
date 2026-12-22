@@ -1,10 +1,13 @@
 # Проверка, что doshka-online.by и doshka-online.ru отвечают. Если нет — запуск падает, и GitHub
 # присылает письмо владельцу (уведомления о неудачных запусках Actions).
+# Это запасная проверка: GitHub запускает расписание нерегулярно (в декабре 2026 — в среднем раз в 8 часов).
+# Главные — UptimeRobot (раз в 5 минут) и наблюдатель на самом сервере .ru (раз в минуту).
+# Сервер .by выключают — убрать отсюда его адреса.
 name: Дошка отвечает
 
 on:
   schedule:
-    - cron: "*/10 * * * *"   # каждые 10 минут (GitHub может задерживать запуск на несколько минут)
+    - cron: "7,17,27,37,47,57 * * * *"   # не в :00 — тогда очередь на GitHub самая длинная
   workflow_dispatch:
     inputs:
       fail_test:
@@ -31,7 +34,7 @@ jobs:
           https://doshka-online.ru/|200
           https://doshka-online.ru/en/|200
           https://doshka-online.ru/api/ping|204"
-          if [ "$FAIL_TEST" = "true" ]; then checks="https://doshka-online.by/api/ping-fail-test|204"; fi
+          if [ "$FAIL_TEST" = "true" ]; then checks="https://doshka-online.ru/api/ping-fail-test|204"; fi
           bad=""
           for line in $checks; do
             url="${line%|*}"; want="${line#*|}"
@@ -53,16 +56,16 @@ jobs:
           echo "## Дошка отвечает" >> "$GITHUB_STEP_SUMMARY"
 
   # GitHub выключает расписание в репозитории, где 60 дней не было коммитов.
-  # Раз в месяц (1-го числа) обновляем дату в файле — расписание не выключится.
+  # Последнему коммиту больше 30 дней — обновляем дату в файле, и расписание не выключится.
   keepalive:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v4
-      - name: Отметка раз в месяц
+      - name: Отметка раз в 30 дней
         run: |
-          if [ "$(date -u +%d%H)" = "0100" ] && [ "$(date -u +%M)" -lt 10 ]; then
+          if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt $(( 30 * 86400 )) ]; then
             date -u +%Y-%m-%d > last-alive.txt
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

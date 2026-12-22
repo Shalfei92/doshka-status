@@ -1,6 +1,6 @@
 # doshka-status
 
-Каждые 10 минут проверяет, что https://doshka-online.by и https://doshka-online.ru отвечают (главная, /en/, /api/ping).
+Запасная проверка (несколько раз в сутки, как позволит расписание GitHub): смотрит, что https://doshka-online.by и https://doshka-online.ru отвечают (главная, /en/, /api/ping).
 Если сайт не отвечает три попытки подряд — запуск падает, и GitHub присылает письмо.
 
 Пробная тревога: вкладка Actions → «Дошка отвечает» → Run workflow → отметить «Пробная тревога».
